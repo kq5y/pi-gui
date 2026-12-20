@@ -1280,6 +1280,7 @@ export default function App() {
               />
               {activeExtensionDialog ? (
                 <ExtensionDialog
+                  key={activeExtensionDialog.requestId}
                   dialog={activeExtensionDialog}
                   onRespond={handleRespondToExtensionDialog}
                 />

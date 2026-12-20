@@ -47,8 +47,17 @@ jobs:
           pnpm --filter @pi-gui/pi-sdk-driver test
           pnpm --dir apps/desktop run verify:runtime-model-registry
 
-      - name: Verify Workbench extension UI in Electron
-        run: pnpm --filter @pi-gui/desktop run test:e2e:core apps/desktop/tests/core/extension-examples.spec.ts --workers=1
+      - name: Verify Workbench extension UI and model settings in Electron
+        env:
+          PI_APP_TEST_LANE: core
+          PI_APP_REAL_AUTH: "0"
+          PI_APP_TEST_MODE: background
+        run: |
+          pnpm --filter @pi-gui/desktop run test:e2e:runner -- \
+            apps/desktop/tests/core/extension-examples.spec.ts \
+            apps/desktop/tests/core/extensions-dialogs.spec.ts \
+            apps/desktop/tests/core/enabled-model-globs.spec.ts \
+            apps/desktop/tests/core/model-scope-toggle.spec.ts --workers=1
 
       - name: Build Apple Silicon DMG (not notarized)
         env:
