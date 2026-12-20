@@ -1,0 +1,103 @@
+name: Fork macOS DMG
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-macos
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'kq5y/pi-gui' && github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      pi: ${{ steps.version.outputs.pi }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Determine fork release version
+        id: version
+        run: |
+          echo "version=$(node -p 'new Date().getUTCFullYear()+"."+(new Date().getUTCMonth()+1)+"."+process.env.GITHUB_RUN_NUMBER')" >> "$GITHUB_OUTPUT"
+          echo "pi=$(node -p "require('./node_modules/@earendil-works/pi-coding-agent/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Verify runtime and typecheck
+        run: |
+          pnpm typecheck
+          pnpm --filter @pi-gui/pi-sdk-driver test
+          pnpm --dir apps/desktop run verify:runtime-model-registry
+
+      - name: Verify Workbench extension UI in Electron
+        run: pnpm --filter @pi-gui/desktop run test:e2e:core apps/desktop/tests/core/extension-examples.spec.ts --workers=1
+
+      - name: Build Apple Silicon DMG (not notarized)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          FORK_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          pnpm --filter @pi-gui/desktop run build
+          cd apps/desktop
+          pnpm exec electron-builder --mac dmg --arm64 --publish never \
+            -c.mac.notarize=false -c.dmg.sign=false \
+            -c.publish.owner=kq5y -c.publish.repo=pi-gui \
+            "-c.extraMetadata.version=$FORK_VERSION"
+
+      - name: Verify package and disk image
+        run: |
+          pnpm --dir apps/desktop run verify:packaged-runtime-deps
+          shopt -s nullglob
+          files=(apps/desktop/release/*.dmg)
+          test "${#files[@]}" -eq 1
+          hdiutil verify "${files[0]}"
+          cd apps/desktop/release
+          shasum -a 256 "$(basename "${files[0]}")" > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pi-gui-macos-arm64
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/SHA256SUMS.txt
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pi-gui-macos-arm64
+          path: release
+
+      - name: Publish verified DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PI_VERSION: ${{ needs.build.outputs.pi }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "pi-gui fork $VERSION (Pi $PI_VERSION)" \
+            --notes "Apple Silicon macOS build from $GITHUB_SHA with Pi $PI_VERSION. This fork build is not Developer ID signed or notarized. Verify its checksum before installing." \
+            release/*.dmg release/SHA256SUMS.txt

@@ -1,0 +1,70 @@
+name: Fork maintenance
+
+on:
+  schedule:
+    - cron: "23 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: fork-maintenance
+  cancel-in-progress: false
+
+jobs:
+  sync-and-update:
+    if: github.repository == 'kq5y/pi-gui' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Merge upstream without rewriting history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags https://github.com/minghinmatthewlam/pi-gui.git main
+          git merge --no-edit FETCH_HEAD
+
+      - name: Update both Pi packages and the lockfile
+        run: |
+          node scripts/fork/pin-pi.mjs
+          pnpm install --no-frozen-lockfile
+          git add -- apps/desktop/package.json packages/pi-sdk-driver/package.json examples/desktop-extensions pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update bundled Pi runtime"
+          fi
+
+      - name: Verify before updating main
+        run: |
+          pnpm typecheck
+          pnpm --filter @pi-gui/pi-sdk-driver test
+          pnpm --dir apps/desktop run verify:runtime-model-registry
+          node --test scripts/workflow-action-policy.test.mjs
+
+      - name: Push tested changes and request macOS build
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN || github.token }}
+          DEFAULT_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then
+            echo "Already up to date."
+            exit 0
+          fi
+          gh auth setup-git
+          git push origin HEAD:refs/heads/main
+          if [ "$GH_TOKEN" = "$DEFAULT_TOKEN" ]; then
+            gh workflow run fork-macos.yml --ref main
+          fi

@@ -1,5 +1,7 @@
 # pi-gui
 
+> **kq5y fork:** Tracks upstream pi-gui with a newer bundled Pi runtime. See [fork builds and maintenance](docs/fork-maintenance.md) and [fork Releases](https://github.com/kq5y/pi-gui/releases). Upstream installation links below refer to the original project.
+
 The desktop app for the [pi](https://github.com/earendil-works/pi) coding agent.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
