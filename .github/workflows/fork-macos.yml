@@ -57,7 +57,8 @@ jobs:
             apps/desktop/tests/core/extension-examples.spec.ts \
             apps/desktop/tests/core/extensions-dialogs.spec.ts \
             apps/desktop/tests/core/enabled-model-globs.spec.ts \
-            apps/desktop/tests/core/model-scope-toggle.spec.ts --workers=1
+            apps/desktop/tests/core/model-scope-toggle.spec.ts \
+            apps/desktop/tests/core/composer-controls.spec.ts --workers=1
 
       - name: Build Apple Silicon DMG (not notarized)
         env:
@@ -69,14 +70,20 @@ jobs:
           pnpm exec electron-builder --mac dmg --arm64 --publish never \
             -c.mac.notarize=false -c.dmg.sign=false \
             -c.publish.owner=kq5y -c.publish.repo=pi-gui \
+            '-c.artifactName=pi-gui-kq5y-${version}-${arch}.${ext}' \
             "-c.extraMetadata.version=$FORK_VERSION"
 
       - name: Verify package and disk image
+        env:
+          FORK_VERSION: ${{ steps.version.outputs.version }}
         run: |
+          app="apps/desktop/release/mac-arm64/pi-gui.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$FORK_VERSION"
           pnpm --dir apps/desktop run verify:packaged-runtime-deps
           shopt -s nullglob
           files=(apps/desktop/release/*.dmg)
           test "${#files[@]}" -eq 1
+          test "${files[0]}" = "apps/desktop/release/pi-gui-kq5y-$FORK_VERSION-arm64.dmg"
           hdiutil verify "${files[0]}"
           cd apps/desktop/release
           shasum -a 256 "$(basename "${files[0]}")" > SHA256SUMS.txt
@@ -106,7 +113,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
           PI_VERSION: ${{ needs.build.outputs.pi }}
         run: |
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "pi-gui fork $VERSION (Pi $PI_VERSION)" \
+          gh release create "v$VERSION+kq5y" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "pi-gui kq5y $VERSION+kq5y (Pi $PI_VERSION)" \
             --notes "Apple Silicon macOS build from $GITHUB_SHA with Pi $PI_VERSION. This fork build is not Developer ID signed or notarized. Verify its checksum before installing." \
             release/*.dmg release/SHA256SUMS.txt

@@ -189,6 +189,15 @@ try {
     shell: process.platform === "win32",
   });
 
+  if (process.env.FORK_VERSION) {
+    const manifest = JSON.parse(readFileSync(path.join(extractedDir, "package.json"), "utf8"));
+    if (manifest.version !== process.env.FORK_VERSION) {
+      throw new Error(
+        `Packaged app version ${manifest.version} does not match ${process.env.FORK_VERSION}`,
+      );
+    }
+    console.log(`Verified fork app version ${manifest.version}.`);
+  }
   verifyRequiredPackages(extractedDir);
   verifyPiDependencyVersions(extractedDir);
   await verifyPackagedPiRuntime(extractedDir);

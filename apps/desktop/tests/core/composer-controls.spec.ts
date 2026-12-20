@@ -237,7 +237,10 @@ test("dark mode keeps the send button visible before and after typing", async ()
       })
       .toBeGreaterThan(3);
 
-    await window.getByTestId("composer").fill("make the arrow visible");
+    const composer = window.getByTestId("composer");
+    await composer.fill("make the arrow visible");
+    await expect(composer).toHaveValue("make the arrow visible");
+    await expect(window.getByTestId("model-onboarding-notice")).toHaveCount(0);
     await expect(sendButton).toBeEnabled();
     await expect
       .poll(async () => {

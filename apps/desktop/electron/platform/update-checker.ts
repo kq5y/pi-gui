@@ -98,8 +98,11 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     };
   }
 
-  const latest = release.tag_name.replace(/^v/, "");
-  const current = app.getVersion();
+  const latest = forkVersionFromTag(release.tag_name);
+  if (!latest) {
+    return { status: "error", message: "GitHub did not return a kq5y fork release." };
+  }
+  const current = formatForkVersion(app.getVersion());
 
   // Only an actually newer published version counts as an update — a proper
   // semver compare avoids misfiring on prereleases or newer-local dev builds.
@@ -187,6 +190,20 @@ export function releaseUrlFor(release: GitHubRelease): string {
   return canonicalUrl;
 }
 
+// Calendar version numbers distinguish the fork from upstream versions.
+// Build metadata marks the release channel without changing SemVer precedence.
+const FORK_VERSION = /^(20\d{2})\.([1-9]|1[0-2])\.([1-9]\d*)(?:\+kq5y)?$/;
+
+export function forkVersionFromTag(tag: string): string | undefined {
+  if (!tag.startsWith("v")) return undefined;
+  const version = tag.slice(1);
+  return FORK_VERSION.test(version) ? formatForkVersion(version) : undefined;
+}
+
+export function formatForkVersion(version: string): string {
+  return FORK_VERSION.test(version) ? version.replace(/\+kq5y$/, "") + "+kq5y" : version;
+}
+
 /**
  * Compare two semver strings. Returns a negative number when `a < b`, zero when
  * equal, positive when `a > b`. Handles prerelease precedence per semver
@@ -214,7 +231,9 @@ export function compareSemver(a: string, b: string): number {
 function parseSemver(
   version: string,
 ): { nums: [number, number, number]; pre: string[] } | undefined {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(version.trim());
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
+    version.trim(),
+  );
   if (!match) {
     return undefined;
   }

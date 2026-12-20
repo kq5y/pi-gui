@@ -3,7 +3,7 @@ import type { SessionRef } from "@pi-gui/session-driver/types";
 import type { ComposerDraftSyncSource, DesktopAppState } from "../../../../contracts/desktop-state";
 import type { PiDesktopApi } from "../../../../contracts/ipc";
 
-/** Persist/state/command restore saved or submitted text. They must not overwrite a newer local edit. */
+/** Same-session snapshots may contain an older draft. Actual session switches hydrate separately. */
 export function shouldAdoptComposerSnapshot(
   source: ComposerDraftSyncSource | undefined,
   localEditPending: boolean,
@@ -11,7 +11,9 @@ export function shouldAdoptComposerSnapshot(
   if (!localEditPending) {
     return true;
   }
-  return source !== "persist" && source !== "state" && source !== "command";
+  return (
+    source !== "persist" && source !== "state" && source !== "command" && source !== "selection"
+  );
 }
 
 interface UseComposerDraftSyncParams {

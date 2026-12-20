@@ -16,6 +16,11 @@ it. Do not disable Gatekeeper system-wide. Verify SHA256SUMS.txt against the
 downloaded DMG; the checksum does not substitute for Apple code signing.
 The fork intentionally uses its own release feed and calendar/run-number
 app version; that version is distinct from the embedded Pi SDK version.
+For example, release tag `v2026.12.4+kq5y` and DMG
+`pi-gui-kq5y-2026.12.4-arm64.dmg` identify this fork. The macOS bundle
+retains the numeric version `2026.12.4` for compatibility. Check for Updates
+only reads this fork's releases, accepts legacy calendar tags and compares the
+numeric version. Download opens the release page; it does not install updates.
 
 Install the separate private extension with an authenticated Git client:
 
@@ -47,7 +52,7 @@ may reject pushes that modify workflow files or protected branches. If
 necessary, add a repository-scoped secret `FORK_SYNC_TOKEN` with access to
 Contents, Actions and Workflows; use a fine-grained token limited to this fork.
 A normal push made with that token triggers the DMG workflow. With the default
-GITHUB_TOKEN, maintenance explicitly dispatches it because GitHub suppresses
+GITHUB_TOKEN, maintenance explicitly dispatches CI and the DMG build because GitHub suppresses
 most recursive workflow triggering. Keep the secret out of logs and files.
 
 ## Local update

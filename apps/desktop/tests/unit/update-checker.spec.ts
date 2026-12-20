@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { compareSemver, releaseUrlFor } from "../../electron/platform/update-checker";
+import {
+  compareSemver,
+  forkVersionFromTag,
+  formatForkVersion,
+  releaseUrlFor,
+} from "../../electron/platform/update-checker";
 
 /**
  * Unit coverage for the version comparison that gates update notifications.
@@ -53,4 +58,19 @@ test("releaseUrlFor falls back to the exact tag instead of the generic latest ro
       html_url: "https://example.com/releases/tag/v0.1.0-beta.34",
     }),
   ).toBe("https://github.com/kq5y/pi-gui/releases/tag/v0.1.0-beta.34");
+});
+
+test("fork updates accept legacy calendar releases and use unique branded tags", () => {
+  expect(forkVersionFromTag("v2026.12.3")).toBe("2026.12.3+kq5y");
+  expect(forkVersionFromTag("v2026.12.4+kq5y")).toBe("2026.12.4+kq5y");
+  expect(forkVersionFromTag("v1.0.1")).toBeUndefined();
+  expect(forkVersionFromTag("v2026.12.4+other")).toBeUndefined();
+  expect(forkVersionFromTag("v2026.13.4+kq5y")).toBeUndefined();
+  expect(formatForkVersion("2026.12.3")).toBe("2026.12.3+kq5y");
+  expect(compareSemver("2026.12.4+kq5y", "2026.12.3")).toBeGreaterThan(0);
+  expect(compareSemver("2026.12.4+kq5y", "2026.12.4")).toBe(0);
+  expect(compareSemver("2027.1.5+kq5y", "2026.12.4+kq5y")).toBeGreaterThan(0);
+  expect(releaseUrlFor({ tag_name: "v2026.12.4+kq5y" })).toBe(
+    "https://github.com/kq5y/pi-gui/releases/tag/v2026.12.4%2Bkq5y",
+  );
 });
